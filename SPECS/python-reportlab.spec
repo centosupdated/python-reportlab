@@ -2,7 +2,7 @@
 
 Name:       python-reportlab
 Version:    2.5
-Release:    9%{?dist}
+Release:    9%{?dist}.1
 Summary:    Python PDF generation library
 
 Group:      Development/Libraries
@@ -10,6 +10,9 @@ License:    BSD
 URL:        http://www.reportlab.org/
 Source0:    http://www.reportlab.org/ftp/reportlab-%{version}.tar.gz
 Patch0:     reportlab-%{version}-font-locations.patch
+
+# https://bugzilla.redhat.com/show_bug.cgi?id=1769661
+Patch1:     python-reportlab-2.5-color-eval.patch
 
 BuildRoot:  %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 
@@ -34,6 +37,7 @@ Contains the documentation for ReportLab.
 %prep
 %setup -q -n reportlab-%{version}
 %patch0 -p1 -b .fonts
+%patch1 -p1 -b .color-eval
 # clean up hashbangs from libraries
 find src -name '*.py' | xargs sed -i -e '/^#!\//d'
 
@@ -70,6 +74,10 @@ rm -rf $RPM_BUILD_ROOT
 
 
 %changelog
+* Tue Jan 14 2020 Marek Kasik <mkasik@redhat.com> - 2.5-9.el7_7.1
+- Do not eval strings passed to toColor
+- Resolves: #1788552
+
 * Fri Jan 24 2014 Daniel Mach <dmach@redhat.com> - 2.5-9
 - Mass rebuild 2014-01-24
 

@@ -3,11 +3,14 @@
 
 Name:           python-%{pypi}
 Version:        3.4.0
-Release:        6%{?dist}
+Release:        6%{?dist}.2
 Summary:        Library for generating PDFs and graphics
 License:        BSD
 URL:            http://www.reportlab.org/
 Source0:        https://pypi.python.org/packages/source/r/%{pypi}/%{pypi}-%{version}.tar.gz
+
+# https://bugzilla.redhat.com/show_bug.cgi?id=1769661
+Patch0:         python-reportlab-3.4.0-color-eval.patch
 
 %package -n     python3-%{pypi}
 Summary:        Library for generating PDFs and graphics
@@ -31,7 +34,7 @@ formats.
 %package        doc
 Summary:        Documentation for %{name}
 BuildArch:      noarch
-Requires:       %{name} = %{version}-%{release}
+Requires:       python3-%{pypi} = %{version}-%{release}
 Obsoletes:      %{name}-docs < %{version}-%{release}
 
 %description    doc                  
@@ -39,6 +42,7 @@ Contains the documentation for ReportLab.
 
 %prep
 %setup -qn reportlab-%{version}
+%patch0 -p1 -b .color-eval
 # clean up hashbangs from libraries
 find src -name '*.py' | xargs sed -i -e '/^#!\//d'
 # patch the CMap path by adding Fedora ghostscript path before the match
@@ -74,6 +78,14 @@ rm -rf %{buildroot}%{python3_sitearch}/reportlab/fonts
 #%doc docs/*.pdf
 
 %changelog
+* Wed Jan 15 2020 Marek Kasik <mkasik@redhat.com> - 3.4.0-6.el8_1_0.2
+- Fix Requires for doc subpackage
+- Resolves: #1788556
+
+* Tue Jan 14 2020 Marek Kasik <mkasik@redhat.com> - 3.4.0-6.el8_1_0.1
+- Do not eval strings passed to toColor
+- Resolves: #1788555
+
 * Thu May 31 2018 Marek Kasik <mkasik@redhat.com> - 3.4.0-6
 - Remove python2-reportlab subpackage
 - Resolves: #1567162

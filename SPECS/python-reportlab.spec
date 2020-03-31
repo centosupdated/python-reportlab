@@ -2,7 +2,7 @@
 
 Name:       python-reportlab
 Version:    2.5
-Release:    9%{?dist}.1
+Release:    10%{?dist}
 Summary:    Python PDF generation library
 
 Group:      Development/Libraries
@@ -74,9 +74,9 @@ rm -rf $RPM_BUILD_ROOT
 
 
 %changelog
-* Tue Jan 14 2020 Marek Kasik <mkasik@redhat.com> - 2.5-9.el7_7.1
+* Tue Jan 14 2020 Marek Kasik <mkasik@redhat.com> - 2.5-10
 - Do not eval strings passed to toColor
-- Resolves: #1788552
+- Resolves: #1788553
 
 * Fri Jan 24 2014 Daniel Mach <dmach@redhat.com> - 2.5-9
 - Mass rebuild 2014-01-24

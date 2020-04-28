@@ -3,7 +3,7 @@
 
 Name:           python-%{pypi}
 Version:        3.4.0
-Release:        6%{?dist}.2
+Release:        8%{?dist}
 Summary:        Library for generating PDFs and graphics
 License:        BSD
 URL:            http://www.reportlab.org/
@@ -78,13 +78,13 @@ rm -rf %{buildroot}%{python3_sitearch}/reportlab/fonts
 #%doc docs/*.pdf
 
 %changelog
-* Wed Jan 15 2020 Marek Kasik <mkasik@redhat.com> - 3.4.0-6.el8_1_0.2
+* Wed Jan 15 2020 Marek Kasik <mkasik@redhat.com> - 3.4.0-8
 - Fix Requires for doc subpackage
 - Resolves: #1788556
 
-* Tue Jan 14 2020 Marek Kasik <mkasik@redhat.com> - 3.4.0-6.el8_1_0.1
+* Tue Jan 14 2020 Marek Kasik <mkasik@redhat.com> - 3.4.0-7
 - Do not eval strings passed to toColor
-- Resolves: #1788555
+- Resolves: #1788556
 
 * Thu May 31 2018 Marek Kasik <mkasik@redhat.com> - 3.4.0-6
 - Remove python2-reportlab subpackage

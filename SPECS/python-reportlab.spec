@@ -1,94 +1,245 @@
 %global cmapdir %(echo `rpm -qls ghostscript | grep CMap | awk '{print $2}'`)
-%global pypi reportlab
+%global pypi_name reportlab
 
-Name:           python-%{pypi}
-Version:        3.4.0
-Release:        8%{?dist}
+%bcond_without tests
+
+Name:           python-%{pypi_name}
+Version:        3.5.66
+Release:        1%{?dist}
 Summary:        Library for generating PDFs and graphics
-License:        BSD
-URL:            http://www.reportlab.org/
-Source0:        https://pypi.python.org/packages/source/r/%{pypi}/%{pypi}-%{version}.tar.gz
+License:        BSD and GPLv2+
+URL:            https://www.reportlab.com/opensource/
+Source0:        %pypi_source
 
-# https://bugzilla.redhat.com/show_bug.cgi?id=1769661
-Patch0:         python-reportlab-3.4.0-color-eval.patch
+BuildRequires:  gcc
+BuildRequires:  freetype-devel
+BuildRequires:  ghostscript
+BuildRequires:  libart_lgpl-devel
 
-%package -n     python3-%{pypi}
-Summary:        Library for generating PDFs and graphics
-BuildRequires:  python3-devel
-BuildRequires:  python3-pillow
+Buildrequires:  fontpackages-devel
+%global fonts font(bitstreamverasans)
+BuildRequires:  %{fonts}
 
-Requires:       dejavu-sans-fonts
-Requires:       python3-pillow
-%{?python_provide:%python_provide python3-%{pypi}}
+Obsoletes:      %{name}-doc < 0:3.5.21-1
 
 %description
 This is the ReportLab PDF Toolkit. It allows rapid creation of rich PDF
 documents, and also creation of charts in a variety of bitmap and vector
 formats.
 
-%description -n python3-%{pypi}
+%package -n     python3-%{pypi_name}
+Summary:        Library for generating PDFs and graphics
+BuildRequires:  python3-devel
+BuildRequires:  python3-setuptools
+BuildRequires:  python3-pillow
+Requires:       %{fonts}
+Requires:       python3-pillow
+%{?python_provide:%python_provide python3-%{pypi_name}}
+Obsoletes: python2-reportlab < 0:%{version}-%{release}
+
+%description -n python3-%{pypi_name}
 This is the ReportLab PDF Toolkit. It allows rapid creation of rich PDF 
 documents, and also creation of charts in a variety of bitmap and vector 
 formats.
 
-%package        doc
-Summary:        Documentation for %{name}
-BuildArch:      noarch
-Requires:       python3-%{pypi} = %{version}-%{release}
-Obsoletes:      %{name}-docs < %{version}-%{release}
-
-%description    doc                  
-Contains the documentation for ReportLab.
-
 %prep
-%setup -qn reportlab-%{version}
-%patch0 -p1 -b .color-eval
+%autosetup -n %{pypi_name}-%{version} -N
+
 # clean up hashbangs from libraries
 find src -name '*.py' | xargs sed -i -e '/^#!\//d'
 # patch the CMap path by adding Fedora ghostscript path before the match
 sed -i '/\~\/\.local\/share\/fonts\/CMap/i''\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ '\'%{cmapdir}\''\,' src/reportlab/rl_settings.py
-rm -rf %{py3dir}
-cp -a . %{py3dir}
+
+# Remove Upstream Egg
+rm -rf src/reportlab.egg-info
+
+# Remove bundled libart
+rm -rf src/rl_addons/renderPM/libart_lgpl
 
 %build
-CFLAGS="%{optflags}" %py3_build
-
-# a bit of a horrible hack due to a chicken-and-egg problem. The docs
-# require reportlab, which isn't yet installed, but is at least built.
-PYTHONPATH="`pwd`/`ls -d build/lib*`" %{__python3} docs/genAll.py
+CFLAGS="${CFLAGS:-${RPM_OPT_FLAGS} -Isrc/rl_addons/renderPM -I%{_includedir}/libart-2.0}" LDFLAGS="${LDFLAGS:-${RPM_LD_FLAGS}}"\
+  %{__python3} setup.py --use-system-libart --no-download-t1-files build --executable="%{__python3} -s"
 
 %install
-%py3_install
+CFLAGS="${CFLAGS:-${RPM_OPT_FLAGS} -Isrc/rl_addons/renderPM -I%{_includedir}/libart-2.0}" LDFLAGS="${LDFLAGS:-${RPM_LD_FLAGS}}"\
+  %{__python3} setup.py --use-system-libart --no-download-t1-files install -O1 --skip-build --root ${RPM_BUILD_ROOT}
 
-# Remove bundled fonts
-rm -rf %{buildroot}%{python3_sitearch}/reportlab/fonts
+# Unbundled fonts
+ln -sf $(fc-match -f "%{file}" "Bitstream Vera Sans:style=Regular,Roman") %{buildroot}%{python3_sitearch}/reportlab/fonts/Vera.ttf
+ln -sf $(fc-match -f "%{file}" "Bitstream Vera Sans:style=Bold Oblique") %{buildroot}%{python3_sitearch}/reportlab/fonts/VeraBI.ttf
+ln -sf $(fc-match -f "%{file}" "Bitstream Vera Sans:style=Bold") %{buildroot}%{python3_sitearch}/reportlab/fonts/VeraBd.ttf
+ln -sf $(fc-match -f "%{file}" "Bitstream Vera Sans:style=Oblique") %{buildroot}%{python3_sitearch}/reportlab/fonts/VeraIt.ttf
 
+rm -f %{buildroot}%{python3_sitearch}/reportlab/fonts/bitstream-vera-license.txt
+
+cp -a demos %{buildroot}%{python3_sitearch}/reportlab/
+cp -a tools %{buildroot}%{python3_sitearch}/reportlab/
+
+# Fix shebang in individual files
+pathfix.py -pn -i "%{__python3}" %{buildroot}%{python3_sitearch}/reportlab/demos/tests/testdemos.py
+pathfix.py -pn -i "%{__python3}" %{buildroot}%{python3_sitearch}/reportlab/tools/docco/docpy.py
+pathfix.py -pn -i "%{__python3}" %{buildroot}%{python3_sitearch}/reportlab/tools/docco/graphdocpy.py
+pathfix.py -pn -i "%{__python3}" %{buildroot}%{python3_sitearch}/reportlab/tools/docco/rl_doc_utils.py
+pathfix.py -pn -i "%{__python3}" %{buildroot}%{python3_sitearch}/reportlab/tools/pythonpoint/pythonpoint.py
+
+chmod 0755 %{buildroot}%{python3_sitearch}/reportlab/demos/tests/testdemos.py
+chmod 0755 %{buildroot}%{python3_sitearch}/reportlab/tools/docco/docpy.py
+chmod 0755 %{buildroot}%{python3_sitearch}/reportlab/tools/docco/graphdocpy.py
+chmod 0755 %{buildroot}%{python3_sitearch}/reportlab/tools/docco/rl_doc_utils.py
+chmod 0755 %{buildroot}%{python3_sitearch}/reportlab/tools/pythonpoint/pythonpoint.py
+
+%if %{with tests}
 %check
-# These tests actually fail because of the removed fonts
+# Tests need in-build compiled Python modules to be executed
+# Tests pre-generate userguide PDF
+cp -a build/lib.%{python3_platform}-%{python3_version}/reportlab tests/
+cp -a build/lib.%{python3_platform}-%{python3_version}/reportlab docs/
+cp -a build/lib.%{python3_platform}-%{python3_version}/reportlab docs/userguide/
 %{__python3} setup.py tests
+%endif
 
-%files -n python3-%{pypi}
-%doc README.txt CHANGES.md 
+%files -n python3-%{pypi_name}
+%doc README.txt CHANGES.md docs/reportlab-userguide.pdf
 %license LICENSE.txt
 %{python3_sitearch}/reportlab/
 %{python3_sitearch}/reportlab-%{version}-py%{python3_version}.egg-info
 
-%files doc
-%doc demos/ tools/
-#%doc docs/*.pdf
-
 %changelog
-* Wed Jan 15 2020 Marek Kasik <mkasik@redhat.com> - 3.4.0-8
-- Fix Requires for doc subpackage
-- Resolves: #1788556
+* Fri Mar 19 2021 Antonio Trande <sagitter@fedoraproject.org> - 3.5.66-1
+- Release 3.5.66
 
-* Tue Jan 14 2020 Marek Kasik <mkasik@redhat.com> - 3.4.0-7
-- Do not eval strings passed to toColor
-- Resolves: #1788556
+* Tue Mar 09 2021 Antonio Trande <sagitter@fedoraproject.org> - 3.5.64-1
+- Release 3.5.64
 
-* Thu May 31 2018 Marek Kasik <mkasik@redhat.com> - 3.4.0-6
-- Remove python2-reportlab subpackage
-- Resolves: #1567162
+* Fri Mar 05 2021 Antonio Trande <sagitter@fedoraproject.org> - 3.5.63-1
+- Release 3.5.63
+
+* Thu Mar 04 2021 Antonio Trande <sagitter@fedoraproject.org> - 3.5.62-1
+- Release 3.5.62
+
+* Wed Jan 27 2021 Fedora Release Engineering <releng@fedoraproject.org> - 3.5.60-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_34_Mass_Rebuild
+
+* Sat Jan 23 2021 Antonio Trande <sagitter@fedoraproject.org> - 3.5.60-1
+- Release 3.5.60
+
+* Wed Jan 06 2021 Antonio Trande <sagitter@fedoraproject.org> - 3.5.59-1
+- Release 3.5.59
+
+* Fri Jan 01 2021 Antonio Trande <sagitter@fedoraproject.org> - 3.5.57-1
+- Release 3.5.57
+
+* Sat Dec 12 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.56-1
+- Release 3.5.56
+
+* Fri Nov 06 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.55-1
+- Release 3.5.55
+
+* Mon Oct 26 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.54-1
+- Release 3.5.54
+
+* Mon Oct 05 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.53-1
+- Release 3.5.53
+
+* Fri Sep 25 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.51-1
+- Release 3.5.51
+
+* Fri Sep 18 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.50-1
+- Release 3.5.50
+
+* Fri Sep 04 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.49-1
+- Release 3.5.49
+
+* Wed Aug 19 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.48-1
+- Release 3.5.48
+
+* Fri Aug 07 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.47-1
+- Release 3.5.47
+
+* Wed Jul 29 2020 Fedora Release Engineering <releng@fedoraproject.org> - 3.5.46-2
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_33_Mass_Rebuild
+
+* Wed Jul 22 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.46-1
+- Release 3.5.46
+
+* Mon Jul 20 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.45-1
+- Release 3.5.45
+
+* Tue Jun 30 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.44-2
+- Fix symlinks to the font files
+
+* Sat Jun 27 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.44-1
+- Release 3.5.44
+
+* Wed Jun 24 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.42-4
+- BuildRequires python3-setuptools explicitly
+- Remove automagic Python bytecompilation_extra
+
+* Tue May 26 2020 Miro Hrončok <mhroncok@redhat.com> - 3.5.42-3
+- Rebuilt for Python 3.9
+
+* Thu Mar 19 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.42-2
+- Drop patch for Python 3.9
+
+* Wed Mar 18 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.42-1
+- Release 3.5.42
+
+* Fri Feb 28 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.34-4
+- Patched for Python-3.9 (rhbz#1808508)
+
+* Thu Jan 30 2020 Fedora Release Engineering <releng@fedoraproject.org> - 3.5.34-3
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_32_Mass_Rebuild
+
+* Fri Jan 17 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.34-2
+- Fix permissions
+
+* Tue Jan 14 2020 Antonio Trande <sagitter@fedoraproject.org> - 3.5.34-1
+- Release 3.5.34
+
+* Thu Oct 31 2019 Antonio Trande <sagitter@fedoraproject.org> - 3.5.32-1
+- Release 3.5.32
+
+* Thu Oct 03 2019 Antonio Trande <sagitter@fedoraproject.org> - 3.5.28-1
+- Release 3.5.28 (rhbz#1757766)
+
+* Thu Sep 19 2019 Antonio Trande <sagitter@fedoraproject.org> - 3.5.26-1
+- Release 3.5.26 (rhbz#1752842)
+
+* Mon Aug 19 2019 Miro Hrončok <mhroncok@redhat.com> - 3.5.23-5
+- Rebuilt for Python 3.8
+
+* Fri Aug 16 2019 Antonio Trande <sagitter@fedoraproject.org> - 3.5.23-4
+- Rebuild for Python 3.8
+
+* Fri Jul 26 2019 Fedora Release Engineering <releng@fedoraproject.org> - 3.5.23-3
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_31_Mass_Rebuild
+
+* Sat Jun 22 2019 Antonio Trande <sagitter@fedoraproject.org> - 3.5.23-2
+- Reintroduce python2-reportlab on Fedora 31 (rhbz#1723034)
+
+* Wed Jun 12 2019 Antonio Trande <sagitter@fedoraproject.org> - 3.5.23-1
+- Release 3.5.23 (rhbz#1713011)
+- Unbundle libart (rhbz#1435836)
+
+* Wed May 08 2019 Antonio Trande <sagitter@fedoraproject.org> - 3.5.21-1
+- Release 3.5.21 (rhbz#1600316)
+- Obsolete Python2 on Fedora 31+
+
+* Sat Feb 02 2019 Fedora Release Engineering <releng@fedoraproject.org> - 3.4.0-10
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_30_Mass_Rebuild
+
+* Sun Oct 28 2018 William Moreno Reyes <williamjmorenor@gmail.com> - 3.4.0-9
+- Update url
+  See: https://bugzilla.redhat.com/show_bug.cgi?id=1622664
+
+* Thu Aug 23 2018 Elliott Sales de Andrade <quantum.analyst@gmail.com> - 3.4.0-8
+- Correct egg-info dependency information
+
+* Sat Jul 14 2018 Fedora Release Engineering <releng@fedoraproject.org> - 3.4.0-7
+- Rebuilt for https://fedoraproject.org/wiki/Fedora_29_Mass_Rebuild
+
+* Tue Jun 19 2018 Miro Hrončok <mhroncok@redhat.com> - 3.4.0-6
+- Rebuilt for Python 3.7
 
 * Fri Feb 09 2018 Fedora Release Engineering <releng@fedoraproject.org> - 3.4.0-5
 - Rebuilt for https://fedoraproject.org/wiki/Fedora_28_Mass_Rebuild
@@ -239,5 +390,4 @@ rm -rf %{buildroot}%{python3_sitearch}/reportlab/fonts
 - Removed ghosts.
 
 * Sat Mar 20 2004 Brian Pepple <bdpepple@ameritech.net> 0:1.19-0.fdr.1
-- Initial Fedora RPM build.
-
+- Initial Fedora RPM build

@@ -1,8 +1,9 @@
+%global __python /usr/bin/python2
 %{!?python_sitearch: %global python_sitearch %(%{__python} -c "from distutils.sysconfig import get_python_lib; print get_python_lib(1)")}
 
 Name:       python-reportlab
 Version:    2.5
-Release:    10%{?dist}
+Release:    11%{?dist}
 Summary:    Python PDF generation library
 
 Group:      Development/Libraries
@@ -13,6 +14,9 @@ Patch0:     reportlab-%{version}-font-locations.patch
 
 # https://bugzilla.redhat.com/show_bug.cgi?id=1769661
 Patch1:     python-reportlab-2.5-color-eval.patch
+
+# https://issues.redhat.com/browse/RHEL-7011
+Patch2:     python-reportlab-2.5-unichar-element.patch
 
 BuildRoot:  %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 
@@ -38,6 +42,7 @@ Contains the documentation for ReportLab.
 %setup -q -n reportlab-%{version}
 %patch0 -p1 -b .fonts
 %patch1 -p1 -b .color-eval
+%patch2 -p1 -b .unichar-element
 # clean up hashbangs from libraries
 find src -name '*.py' | xargs sed -i -e '/^#!\//d'
 
@@ -74,6 +79,10 @@ rm -rf $RPM_BUILD_ROOT
 
 
 %changelog
+* Mon Sep 25 2023 Marek Kasik <mkasik@redhat.com> - 2.5-11
+- Do not evaluate unichar element
+- Resolves: RHEL-7011
+
 * Tue Jan 14 2020 Marek Kasik <mkasik@redhat.com> - 2.5-10
 - Do not eval strings passed to toColor
 - Resolves: #1788553

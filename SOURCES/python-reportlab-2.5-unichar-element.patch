@@ -1,0 +1,41 @@
+--- reportlab-2.5/src/reportlab/platypus/paraparser.py
++++ reportlab-2.5/src/reportlab/platypus/paraparser.py
+@@ -733,7 +733,12 @@ class ParaParser(xmllib.XMLParser):
+                 v = '\0'
+         elif 'code' in attr:
+             try:
+-                v = unichr(int(eval(attr['code']))).encode('utf8')
++                v = attr['code'].lower()
++                if v.startswith('0x'):
++                    v = int(v,16)
++                else:
++                    v = int(v,0)    #treat as a python literal would be
++                v = unichr(v).encode('utf8')
+             except:
+                 self._syntax_error('<unichar/> invalid code attribute %s' % attr['code'])
+                 v = '\0'
+--- reportlab-2.5/tests/test_platypus_paraparser.py
++++ reportlab-2.5/tests/test_platypus_paraparser.py
+@@ -13,6 +13,8 @@ import unittest
+ from reportlab.platypus import cleanBlockQuotedText
+ from reportlab.platypus.paraparser import ParaParser, ParaFrag
+ from reportlab.lib.colors import black
++from reportlab.lib.styles import getSampleStyleSheet
++from reportlab.platypus.paragraph import Paragraph
+ 
+ class ParaParserTestCase(unittest.TestCase):
+     """Tests of data structures created by paragraph parser.  Esp. ability
+@@ -114,6 +114,13 @@ class ParaParserTestCase(unittest.TestCa
+         from reportlab.platypus.paragraph import Paragraph
+         p = Paragraph(txt, self.style)
+ 
++    def testUnicharCodeSafety(self):
++        """test a bug reported by ravi prakash giri <raviprakashgiri@gmail.com>"""
++        normal = getSampleStyleSheet()['BodyText']
++        self.assertRaises(Exception,Paragraph,
++                """<unichar code="open('/tmp/test.txt','w').write('Hello from unichar')"/>""",
++                normal)
++
+ def makeSuite():
+     return makeSuiteForClasses(ParaParserTestCase)
+ 
